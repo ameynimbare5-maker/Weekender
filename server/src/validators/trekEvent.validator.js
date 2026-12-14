@@ -11,6 +11,8 @@ export const createTrekEventSchema = z.object({
     maxParticipants: z.coerce.number().int().min(2).max(100),
     estimatedCostPerPerson: z.coerce.number().min(0),
     joiningRequirements: z.string().trim().max(500).optional(),
+    organizerType: z.enum(['community', 'agency']).default('community'),
+    agencyName: z.string().trim().max(100).optional(),
   }),
 });
 

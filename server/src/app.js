@@ -16,6 +16,7 @@ import messageRoutes from './routes/message.routes.js';
 import adminRoutes from './routes/admin.routes.js';
 import reviewRoutes from './routes/review.routes.js';
 import favouriteRoutes from './routes/favourite.routes.js';
+import bookingRoutes from './routes/booking.routes.js';
 
 const app = express();
 
@@ -75,6 +76,7 @@ app.use('/api/v1/messages', messageRoutes);
 app.use('/api/v1/admin', adminRoutes);
 app.use('/api/v1/reviews', reviewRoutes);
 app.use('/api/v1/favourites', favouriteRoutes);
+app.use('/api/v1/bookings', bookingRoutes);
 
 // 404 handler
 app.use((req, res) => {

@@ -57,6 +57,16 @@ const trekEventSchema = new mongoose.Schema(
       enum: ['open', 'full', 'cancelled', 'completed'],
       default: 'open',
     },
+    organizerType: {
+      type: String,
+      enum: ['community', 'agency'],
+      default: 'community',
+    },
+    agencyName: {
+      type: String,
+      trim: true,
+      default: '',
+    },
   },
   { timestamps: true }
 );
