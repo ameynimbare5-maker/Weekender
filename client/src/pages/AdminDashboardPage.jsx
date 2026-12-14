@@ -1,22 +1,28 @@
 import { useEffect, useState } from 'react';
-import { ShieldCheck, Users } from 'lucide-react';
+import { MapPin, MessageSquare, ShieldCheck, Trash2, Users } from 'lucide-react';
 import { api } from '../services/api';
 
 export const AdminDashboardPage = () => {
   const [analytics, setAnalytics] = useState(null);
   const [users, setUsers] = useState([]);
+  const [destinations, setDestinations] = useState([]);
+  const [reviews, setReviews] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
   const loadAdminData = async () => {
     setLoading(true);
     try {
-      const [statsRes, usersRes] = await Promise.all([
+      const [statsRes, usersRes, destRes, revRes] = await Promise.all([
         api.get('/admin/analytics'),
         api.get('/admin/users'),
+        api.get('/admin/destinations'),
+        api.get('/admin/reviews'),
       ]);
       setAnalytics(statsRes.data.data);
       setUsers(usersRes.data.data || []);
+      setDestinations(destRes.data.data || []);
+      setReviews(revRes.data.data || []);
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to load admin dashboard.');
     } finally {
@@ -37,6 +43,24 @@ export const AdminDashboardPage = () => {
     }
   };
 
+  const handleDeleteDestination = async (id) => {
+    try {
+      await api.delete(`/admin/destinations/${id}`);
+      loadAdminData();
+    } catch {
+      setError('Failed to delete destination.');
+    }
+  };
+
+  const handleDeleteReview = async (id) => {
+    try {
+      await api.delete(`/admin/reviews/${id}`);
+      loadAdminData();
+    } catch {
+      setError('Failed to delete review.');
+    }
+  };
+
   if (loading) {
     return (
       <div className="flex min-h-[60vh] items-center justify-center">
@@ -46,16 +70,16 @@ export const AdminDashboardPage = () => {
   }
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
+    <div className="mx-auto max-w-7xl space-y-8 px-4 py-8 sm:px-6">
       <h1 className="flex items-center gap-2 text-2xl font-bold text-slate-900">
         <ShieldCheck className="h-6 w-6 text-emerald-600" />
         Admin Dashboard
       </h1>
 
-      {error && <div className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</div>}
+      {error && <div className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</div>}
 
       {analytics && (
-        <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
           {[
             ['Total Users', analytics.totalUsers],
             ['Destinations', analytics.totalDestinations],
@@ -70,7 +94,8 @@ export const AdminDashboardPage = () => {
         </div>
       )}
 
-      <div className="mt-8 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+      {/* Users */}
+      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
         <h2 className="flex items-center gap-2 text-lg font-semibold text-slate-900">
           <Users className="h-5 w-5 text-emerald-600" />
           Registered Users
@@ -116,6 +141,66 @@ export const AdminDashboardPage = () => {
               ))}
             </tbody>
           </table>
+        </div>
+      </div>
+
+      {/* Destinations & Stays */}
+      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+        <h2 className="flex items-center gap-2 text-lg font-semibold text-slate-900">
+          <MapPin className="h-5 w-5 text-emerald-600" />
+          Destinations &amp; Stays ({destinations.length})
+        </h2>
+        <div className="mt-4 space-y-2">
+          {destinations.map((d) => (
+            <div key={d._id} className="flex items-center justify-between rounded-xl bg-slate-50 p-3 text-sm">
+              <div>
+                <span className="font-semibold text-slate-900">{d.name}</span>
+                <span className="ml-2 text-xs uppercase text-emerald-700">{d.category}</span>
+                <p className="text-xs text-slate-500">{d.address} • ~₹{d.estimatedCost}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => handleDeleteDestination(d._id)}
+                className="text-slate-400 hover:text-red-600"
+                title="Delete destination"
+              >
+                <Trash2 className="h-4 w-4" />
+              </button>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Reviews Moderation */}
+      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+        <h2 className="flex items-center gap-2 text-lg font-semibold text-slate-900">
+          <MessageSquare className="h-5 w-5 text-emerald-600" />
+          Reviews Moderation ({reviews.length})
+        </h2>
+        <div className="mt-4 space-y-2">
+          {reviews.length === 0 ? (
+            <p className="text-sm text-slate-500">No reviews to moderate.</p>
+          ) : (
+            reviews.map((r) => (
+              <div key={r._id} className="flex items-center justify-between rounded-xl bg-slate-50 p-3 text-sm">
+                <div>
+                  <span className="font-semibold text-slate-900">{r.userId?.name}</span>
+                  <span className="mx-1.5 text-slate-400">•</span>
+                  <span className="text-xs font-medium text-emerald-700">{r.destinationId?.name}</span>
+                  <span className="ml-2 text-xs text-amber-600">{r.rating} ★</span>
+                  <p className="mt-0.5 text-xs text-slate-600">{r.comment}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleDeleteReview(r._id)}
+                  className="text-slate-400 hover:text-red-600"
+                  title="Delete review"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              </div>
+            ))
+          )}
         </div>
       </div>
     </div>

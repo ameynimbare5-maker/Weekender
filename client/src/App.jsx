@@ -12,6 +12,7 @@ import { TrekCommunityPage } from './pages/TrekCommunityPage';
 import { TrekEventDetailsPage } from './pages/TrekEventDetailsPage';
 import { StaysPage } from './pages/StaysPage';
 import { AdminDashboardPage } from './pages/AdminDashboardPage';
+import { LandingPage } from './pages/LandingPage';
 
 export default function App() {
   return (
@@ -20,6 +21,7 @@ export default function App() {
         <div className="min-h-screen bg-slate-50">
           <Navbar />
           <Routes>
+            <Route path="/" element={<LandingPage />} />
             <Route path="/destinations" element={<DestinationsPage />} />
             <Route path="/destinations/:slug" element={<DestinationDetailsPage />} />
             <Route path="/stays" element={<StaysPage />} />
