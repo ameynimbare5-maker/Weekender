@@ -24,7 +24,7 @@ export const generateTokens = (user) => {
 export const getCookieOptions = (maxAgeMs) => ({
   httpOnly: true,
   secure: env.nodeEnv === 'production',
-  sameSite: env.nodeEnv === 'production' ? 'strict' : 'lax',
+  sameSite: env.nodeEnv === 'production' ? 'none' : 'lax',
   maxAge: maxAgeMs,
   path: '/',
 });

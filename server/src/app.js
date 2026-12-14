@@ -25,10 +25,16 @@ app.set('trust proxy', 1);
 // Security headers
 app.use(helmet());
 
-// Strict CORS configuration
+// Strict CORS configuration (supports production URL + Vercel preview URLs)
+const allowedOrigins = env.clientUrl.split(',').map((u) => u.trim());
 app.use(
   cors({
-    origin: env.clientUrl,
+    origin: (origin, callback) => {
+      if (!origin || allowedOrigins.includes(origin) || /^https:\/\/weekender.*\.vercel\.app$/.test(origin)) {
+        return callback(null, true);
+      }
+      return callback(new Error('Not allowed by CORS'));
+    },
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   })

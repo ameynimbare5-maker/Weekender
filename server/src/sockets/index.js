@@ -14,9 +14,15 @@ const parseCookies = (cookieHeader = '') => {
 };
 
 export const initSocketServer = (httpServer) => {
+  const allowedOrigins = env.clientUrl.split(',').map((u) => u.trim());
   const io = new Server(httpServer, {
     cors: {
-      origin: env.clientUrl,
+      origin: (origin, callback) => {
+        if (!origin || allowedOrigins.includes(origin) || /^https:\/\/weekender.*\.vercel\.app$/.test(origin)) {
+          return callback(null, true);
+        }
+        return callback(new Error('Not allowed by CORS'));
+      },
       credentials: true,
     },
   });
