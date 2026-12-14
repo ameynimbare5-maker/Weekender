@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Heart, MapPin, Save, User } from 'lucide-react';
+import { BedDouble, Heart, MapPin, Save, User } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
 
 export const DashboardPage = () => {
   const { user, refreshUser } = useAuth();
   const [favourites, setFavourites] = useState([]);
+  const [bookings, setBookings] = useState([]);
   const [profile, setProfile] = useState({
     name: user?.name || '',
     city: user?.city || '',
@@ -18,8 +19,9 @@ export const DashboardPage = () => {
   useEffect(() => {
     const loadFavs = async () => {
       try {
-        const { data } = await api.get('/favourites');
-        setFavourites(data.data || []);
+        const [favRes, bookRes] = await Promise.all([api.get('/favourites'), api.get('/bookings/me')]);
+        setFavourites(favRes.data.data || []);
+        setBookings(bookRes.data.data || []);
       } catch {
         // Ignore
       }
@@ -134,6 +136,48 @@ export const DashboardPage = () => {
             </button>
           </div>
         </form>
+      </div>
+
+      {/* My Room Bookings */}
+      <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+        <h2 className="flex items-center gap-2 text-lg font-semibold text-slate-900">
+          <BedDouble className="h-5 w-5 text-emerald-600" />
+          My Room Bookings
+        </h2>
+        {bookings.length === 0 ? (
+          <p className="mt-3 text-sm text-slate-500">No room bookings yet. Visit Stays to book a resort or camp.</p>
+        ) : (
+          <div className="mt-4 space-y-3">
+            {bookings.map((b) => (
+              <div key={b._id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-100 bg-slate-50 p-4 text-sm">
+                <div>
+                  <p className="font-semibold text-slate-900">{b.destinationId?.name}</p>
+                  <p className="text-xs text-slate-500">
+                    {new Date(b.checkIn).toLocaleDateString()} → {new Date(b.checkOut).toLocaleDateString()} • {b.rooms} room(s), {b.guests} guest(s)
+                  </p>
+                </div>
+                <div className="flex items-center gap-3">
+                  <span className="font-bold text-emerald-700">₹{b.totalPrice}</span>
+                  <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium capitalize ${b.status === 'confirmed' ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-700'}`}>
+                    {b.status}
+                  </span>
+                  {b.status === 'confirmed' && (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await api.patch(`/bookings/${b._id}/cancel`);
+                        setBookings((prev) => prev.map((item) => (item._id === b._id ? { ...item, status: 'cancelled' } : item)));
+                      }}
+                      className="rounded border border-red-300 px-2.5 py-1 text-xs font-medium text-red-700 hover:bg-red-50"
+                    >
+                      Cancel
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );

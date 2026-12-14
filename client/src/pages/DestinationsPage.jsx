@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { MapPin, Navigation, Search, Star } from 'lucide-react';
+import { MapPin, Navigation, Plus, Search, Star } from 'lucide-react';
 import { api } from '../services/api';
+import { useAuth } from '../context/AuthContext';
 import { estimateTravelCost, getDistanceKm } from '../utils/distance';
 
 const CATEGORIES = [
@@ -19,9 +20,20 @@ const CATEGORIES = [
 
 export const DestinationsPage = () => {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const [destinations, setDestinations] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [showAddForm, setShowAddForm] = useState(false);
+  const [newDest, setNewDest] = useState({
+    name: '',
+    category: 'trekking',
+    address: '',
+    estimatedCost: 1000,
+    difficulty: 'moderate',
+    imageUrl: '',
+    description: '',
+  });
   const [filters, setFilters] = useState({
     q: '',
     category: '',
@@ -86,15 +98,124 @@ export const DestinationsPage = () => {
             Explore forts, treks, waterfalls, beaches, and camping spots across Maharashtra.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={handleUseLocation}
-          className="inline-flex items-center gap-2 rounded-lg border border-emerald-600 px-4 py-2 text-sm font-medium text-emerald-700 hover:bg-emerald-50"
-        >
-          <Navigation className="h-4 w-4" />
-          <span>Near Me</span>
-        </button>
+        <div className="flex gap-2">
+          {user?.role === 'admin' && (
+            <button
+              type="button"
+              onClick={() => setShowAddForm(!showAddForm)}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
+            >
+              <Plus className="h-4 w-4" />
+              <span>{showAddForm ? 'Close' : 'Add Destination'}</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={handleUseLocation}
+            className="inline-flex items-center gap-2 rounded-lg border border-emerald-600 px-4 py-2 text-sm font-medium text-emerald-700 hover:bg-emerald-50"
+          >
+            <Navigation className="h-4 w-4" />
+            <span>Near Me</span>
+          </button>
+        </div>
       </div>
+
+      {showAddForm && (
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setError('');
+            try {
+              const slug = `${newDest.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${Date.now().toString().slice(-4)}`;
+              await api.post('/destinations', {
+                name: newDest.name,
+                slug,
+                category: newDest.category,
+                address: newDest.address,
+                estimatedCost: Number(newDest.estimatedCost),
+                difficulty: newDest.difficulty,
+                images: newDest.imageUrl ? [newDest.imageUrl] : [],
+                description: newDest.description,
+                coordinates: [73.8567, 18.5204],
+                suitableFor: ['family', 'friends', 'solo'],
+              });
+              setShowAddForm(false);
+              setNewDest({ name: '', category: 'trekking', address: '', estimatedCost: 1000, difficulty: 'moderate', imageUrl: '', description: '' });
+              fetchDestinations();
+            } catch (err) {
+              setError(err.response?.data?.message || 'Failed to add destination.');
+            }
+          }}
+          className="mt-6 grid grid-cols-1 gap-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:grid-cols-2"
+        >
+          <input
+            type="text"
+            placeholder="Destination Name"
+            value={newDest.name}
+            onChange={(e) => setNewDest({ ...newDest, name: e.target.value })}
+            className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            required
+          />
+          <select
+            value={newDest.category}
+            onChange={(e) => setNewDest({ ...newDest, category: e.target.value })}
+            className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+          >
+            {CATEGORIES.filter((c) => c.value !== '').map((c) => (
+              <option key={c.value} value={c.value}>{c.label}</option>
+            ))}
+          </select>
+          <input
+            type="text"
+            placeholder="Address / District"
+            value={newDest.address}
+            onChange={(e) => setNewDest({ ...newDest, address: e.target.value })}
+            className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            required
+          />
+          <div className="grid grid-cols-2 gap-3">
+            <input
+              type="number"
+              min="0"
+              placeholder="Est. Cost (₹)"
+              value={newDest.estimatedCost}
+              onChange={(e) => setNewDest({ ...newDest, estimatedCost: e.target.value })}
+              className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              required
+            />
+            <select
+              value={newDest.difficulty}
+              onChange={(e) => setNewDest({ ...newDest, difficulty: e.target.value })}
+              className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            >
+              <option value="none">None</option>
+              <option value="easy">Easy</option>
+              <option value="moderate">Moderate</option>
+              <option value="hard">Hard</option>
+            </select>
+          </div>
+          <input
+            type="url"
+            placeholder="Photo URL (optional)"
+            value={newDest.imageUrl}
+            onChange={(e) => setNewDest({ ...newDest, imageUrl: e.target.value })}
+            className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+          />
+          <input
+            type="text"
+            placeholder="Short description"
+            value={newDest.description}
+            onChange={(e) => setNewDest({ ...newDest, description: e.target.value })}
+            className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            required
+          />
+          <div className="sm:col-span-2">
+            <button type="submit" className="rounded-lg bg-emerald-600 px-5 py-2 text-sm font-semibold text-white hover:bg-emerald-700">
+              Publish Destination
+            </button>
+          </div>
+        </form>
+      )}
 
       <form
         onSubmit={handleFilterSubmit}

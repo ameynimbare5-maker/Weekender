@@ -12,6 +12,12 @@ export const DestinationDetailsPage = () => {
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState('');
   const [saved, setSaved] = useState(false);
+  const [checkIn, setCheckIn] = useState(new Date().toISOString().split('T')[0]);
+  const [checkOut, setCheckOut] = useState(new Date(Date.now() + 86400000).toISOString().split('T')[0]);
+  const [rooms, setRooms] = useState(1);
+  const [guests, setGuests] = useState(2);
+  const [bookingMsg, setBookingMsg] = useState('');
+  const [nearbyStays, setNearbyStays] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -23,6 +29,15 @@ export const DestinationDetailsPage = () => {
         setDestination(data.data);
         const revRes = await api.get(`/reviews/destination/${data.data._id}`);
         setReviews(revRes.data.data || []);
+        const [dLng, dLat] = data.data.location?.coordinates || [73.8567, 18.5204];
+        const [resortsRes, campsRes] = await Promise.all([
+          api.get(`/destinations?category=resorts&lat=${dLat}&lng=${dLng}&radiusKm=150&limit=3`),
+          api.get(`/destinations?category=camping&lat=${dLat}&lng=${dLng}&radiusKm=150&limit=3`),
+        ]);
+        const combined = [...(resortsRes.data.data || []), ...(campsRes.data.data || [])]
+          .filter((s) => s._id !== data.data._id)
+          .slice(0, 3);
+        setNearbyStays(combined);
       } catch (err) {
         setError(err.response?.data?.message || 'Destination not found.');
       } finally {
@@ -143,6 +158,63 @@ export const DestinationDetailsPage = () => {
             <p className="mt-1 text-sm text-amber-800">{destination.safetyInfo}</p>
           </div>
 
+          {(destination.category === 'resorts' || destination.category === 'camping') && (
+            <div className="mt-6 rounded-2xl border border-emerald-200 bg-emerald-50/60 p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-lg font-bold text-slate-900">Book Room / Stay</h2>
+                <span className="text-sm font-bold text-emerald-700">₹{destination.estimatedCost} / night</span>
+              </div>
+              {bookingMsg && <p className="mt-2 rounded-lg bg-white p-2 text-xs font-medium text-emerald-800">{bookingMsg}</p>}
+              {user ? (
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    setBookingMsg('');
+                    try {
+                      const { data } = await api.post('/bookings', {
+                        destinationId: destination._id,
+                        checkIn,
+                        checkOut,
+                        rooms,
+                        guests,
+                      });
+                      setBookingMsg(`Booking confirmed! Total: ₹${data.data.totalPrice}. View it in your Dashboard.`);
+                    } catch (err) {
+                      setBookingMsg(err.response?.data?.message || 'Booking failed.');
+                    }
+                  }}
+                  className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-5"
+                >
+                  <div>
+                    <label className="block text-xs text-slate-600">Check-in</label>
+                    <input type="date" value={checkIn} onChange={(e) => setCheckIn(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm" required />
+                  </div>
+                  <div>
+                    <label className="block text-xs text-slate-600">Check-out</label>
+                    <input type="date" value={checkOut} onChange={(e) => setCheckOut(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm" required />
+                  </div>
+                  <div>
+                    <label className="block text-xs text-slate-600">Rooms</label>
+                    <input type="number" min="1" max="10" value={rooms} onChange={(e) => setRooms(Number(e.target.value))} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm" />
+                  </div>
+                  <div>
+                    <label className="block text-xs text-slate-600">Guests</label>
+                    <input type="number" min="1" max="20" value={guests} onChange={(e) => setGuests(Number(e.target.value))} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm" />
+                  </div>
+                  <div className="col-span-2 flex items-end sm:col-span-1">
+                    <button type="submit" className="w-full rounded-lg bg-emerald-600 py-2 text-sm font-semibold text-white hover:bg-emerald-700">
+                      Book Now
+                    </button>
+                  </div>
+                </form>
+              ) : (
+                <p className="mt-2 text-sm text-slate-600">
+                  Please <Link to="/login" className="font-semibold text-emerald-700 underline">log in</Link> to book this stay.
+                </p>
+              )}
+            </div>
+          )}
+
           <div className="mt-8">
             <div className="mb-3 flex items-center justify-between">
               <h2 className="text-lg font-semibold text-slate-900">Location & Route</h2>
@@ -165,6 +237,33 @@ export const DestinationDetailsPage = () => {
               />
             </div>
           </div>
+
+          {/* Nearby Stays & Resorts */}
+          {nearbyStays.length > 0 && (
+            <div className="mt-8 border-t border-slate-100 pt-6">
+              <h2 className="text-lg font-semibold text-slate-900">Nearby Stays &amp; Resorts</h2>
+              <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
+                {nearbyStays.map((stay) => (
+                  <Link
+                    key={stay._id}
+                    to={`/destinations/${stay.slug}`}
+                    className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50 transition hover:shadow-sm"
+                  >
+                    <img
+                      src={stay.images?.[0] || 'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=600&q=80'}
+                      alt={stay.name}
+                      className="h-28 w-full object-cover"
+                    />
+                    <div className="p-3">
+                      <p className="text-sm font-semibold text-slate-900 truncate">{stay.name}</p>
+                      <p className="mt-0.5 text-xs text-slate-500 truncate">{stay.address}</p>
+                      <p className="mt-1.5 text-xs font-bold text-emerald-700">~₹{stay.estimatedCost} / night</p>
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            </div>
+          )}
 
           {/* Reviews Section */}
           <div className="mt-8 border-t border-slate-100 pt-6">
